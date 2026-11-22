@@ -14,7 +14,6 @@ import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import About from "./pages/About";
 import ProductDetails from "./pages/ProductDetails";
-import TrackOrder from "./pages/TrackOrder";
 
 export default function App() {
   return (
@@ -27,7 +26,6 @@ export default function App() {
         <Route path="admin" element={<Admin />} />
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={<Checkout />} />
-        <Route path="track-order" element={<TrackOrder />} />
         <Route path="about" element={<About />} />
         <Route path="products/:slug" element={<ProductDetails />} />
         <Route path="policies/privacy-policy" element={<PrivacyPolicy />} />

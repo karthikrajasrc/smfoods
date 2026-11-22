@@ -9,7 +9,6 @@ export const navLinks = [
   { label: "Products", to: "/products" },
   { label: "Contact", to: "/contact" },
   { label: "About us", to: "/about" },
-  { label: "Track order", to: "/track-order" },
 ];
 
 export const quickLinks = navLinks;

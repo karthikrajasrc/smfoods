@@ -5,30 +5,26 @@ import { formatPrice } from "../data/products";
 import { useCart } from "../context/CartContext";
 import { isShopifyConfigured, isShopifyPartiallyConfigured } from "../services/shopify/shopifyClient";
 
-const checkoutHosts = new Set([
-  import.meta.env.VITE_SHOPIFY_STORE_DOMAIN?.trim().toLowerCase(),
-  "smfoods.org",
-].filter((host): host is string => Boolean(host)));
+function validateCheckoutUrl(value: unknown): asserts value is string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error("Shopify did not return a checkout URL. Please try again.");
+  }
 
-function validateCheckoutUrl(value: string) {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new Error("Shopify returned an invalid checkout URL.");
+    throw new Error("Shopify returned an invalid checkout URL. Please try again.");
   }
-  const isCheckoutPath = /^\/(?:checkouts?\/|cart\/c\/)[^/]+(?:\/|$)/i.test(url.pathname);
   if (
+    value !== value.trim() ||
     url.protocol !== "https:" ||
+    !url.hostname ||
     url.username ||
-    url.password ||
-    url.port ||
-    !checkoutHosts.has(url.hostname.toLowerCase()) ||
-    !isCheckoutPath
+    url.password
   ) {
-    throw new Error("Shopify returned an invalid checkout URL.");
+    throw new Error("Shopify returned an invalid HTTPS checkout URL. Please try again.");
   }
-  return url;
 }
 
 export default function ShopifyCheckout() {
@@ -45,8 +41,8 @@ export default function ShopifyCheckout() {
       if (cart.cost.totalAmount.currencyCode !== "INR") {
         throw new Error(`The Shopify cart is in ${cart.cost.totalAmount.currencyCode}, but this storefront currently displays prices in INR. Checkout is paused to avoid a misleading total.`);
       }
-      const checkoutUrl = validateCheckoutUrl(cart.checkoutUrl);
-      window.location.assign(checkoutUrl.toString());
+      validateCheckoutUrl(cart.checkoutUrl);
+      window.location.assign(cart.checkoutUrl);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start Shopify checkout.");
       setBusy(false);

@@ -1,43 +1,63 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { getStoreContact, type StoreContact } from "../services/shopify/storeContactService";
+import { getContactInformation, type ContactInformation } from "../services/shopify/contactService";
+import { getSocialMediaInformation, type SocialMediaInformation } from "../services/shopify/socialMediaService";
 
-const emptyContact: StoreContact = {
-  phone: "",
-  email: "",
-  address: "",
-  facebook: "",
-  instagram: "",
-};
+const emptyContact: ContactInformation = { email: "", phone: "", whatsapp: "", address: "" };
+const emptySocialMedia: SocialMediaInformation = { facebook: "", instagram: "" };
 
 const BrandContactContext = createContext<{
-  brandContact: StoreContact;
-  loading: boolean;
-  error: string;
+  contactInformation: ContactInformation;
+  socialMediaInformation: SocialMediaInformation;
+  contactLoading: boolean;
+  socialMediaLoading: boolean;
+  contactError: string;
+  socialMediaError: string;
 } | null>(null);
 
 export function BrandContactProvider({ children }: { children: ReactNode }) {
-  const [brandContact, setBrandContact] = useState(emptyContact);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [contactInformation, setContactInformation] = useState(emptyContact);
+  const [socialMediaInformation, setSocialMediaInformation] = useState(emptySocialMedia);
+  const [contactLoading, setContactLoading] = useState(true);
+  const [socialMediaLoading, setSocialMediaLoading] = useState(true);
+  const [contactError, setContactError] = useState("");
+  const [socialMediaError, setSocialMediaError] = useState("");
 
   useEffect(() => {
     let active = true;
-    getStoreContact()
+    getContactInformation()
       .then((contact) => {
-        if (active) setBrandContact(contact);
+        if (active) setContactInformation(contact);
       })
       .catch((cause: unknown) => {
-        console.error("Could not load brand contact settings:", cause);
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load Shopify contact details.");
+        console.error("Could not load Shopify contact information:", cause);
+        if (active) setContactError(cause instanceof Error ? cause.message : "Could not load Shopify contact information.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setContactLoading(false);
+      });
+    getSocialMediaInformation()
+      .then((socialMedia) => {
+        if (active) setSocialMediaInformation(socialMedia);
+      })
+      .catch((cause: unknown) => {
+        console.error("Could not load Shopify social media information:", cause);
+        if (active) setSocialMediaError(cause instanceof Error ? cause.message : "Could not load Shopify social media information.");
+      })
+      .finally(() => {
+        if (active) setSocialMediaLoading(false);
       });
     return () => { active = false; };
   }, []);
 
   return (
-    <BrandContactContext.Provider value={{ brandContact, loading, error }}>
+    <BrandContactContext.Provider value={{
+      contactInformation,
+      socialMediaInformation,
+      contactLoading,
+      socialMediaLoading,
+      contactError,
+      socialMediaError,
+    }}>
       {children}
     </BrandContactContext.Provider>
   );
@@ -54,5 +74,6 @@ export function brandPhoneHref(phone: string) {
 }
 
 export function brandWhatsAppHref(phone: string) {
-  return `https://wa.me/${phone.replace(/\D/g, "")}`;
+  const number = phone.replace(/\D/g, "");
+  return number ? `https://wa.me/${number}` : "";
 }
