@@ -1,17 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { Menu, Search, User, X } from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import { MdOutlineShoppingCart } from "react-icons/md";
 import { navLinks, site } from "../../data/site";
 import { useCart } from "../../context/CartContext";
-import { useAuth } from "../../context/AuthContext";
-import { apiRequest } from "../../lib/api";
-
-interface HeaderCategory {
-  id: string;
-  name: string;
-  slug: string;
-}
+import { getCatalogCategories, type CatalogCategory } from "../../services/catalogService";
 
 const iconBtn = "grid h-10 w-10 place-items-center text-black transition hover:text-paddy";
 const linkCls = ({ isActive }: { isActive: boolean }) =>
@@ -23,8 +16,7 @@ export default function Header() {
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const animationFrame = useRef<number | null>(null);
   const { count: cartCount } = useCart();
-  const { user } = useAuth();
-  const [categories, setCategories] = useState<HeaderCategory[]>([]);
+  const [categories, setCategories] = useState<CatalogCategory[]>([]);
   const [categoryError, setCategoryError] = useState("");
 
   const closeMenu = useCallback(() => {
@@ -73,8 +65,8 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    apiRequest<{ categories: HeaderCategory[] }>("/categories")
-      .then(({ categories: result }) => setCategories(result))
+    getCatalogCategories()
+      .then((result) => setCategories(result))
       .catch((cause: unknown) => setCategoryError(cause instanceof Error ? cause.message : "Could not load categories."));
   }, []);
 
@@ -116,7 +108,6 @@ export default function Header() {
 
         <div className="flex items-center justify-end gap-1">
           <Link to="/account" className={`${iconBtn} hidden sm:grid`} aria-label="Account"><User size={24} /></Link>
-          {user?.isAdmin && <Link to="/admin" className="hidden text-sm font-semibold text-paddy lg:block">Admin</Link>}
           <Link to="/cart" className={`${iconBtn} relative`} aria-label={`Cart, ${cartCount} items`}>
             <MdOutlineShoppingCart size={24} />
             {cartCount > 0 && (
@@ -143,7 +134,6 @@ export default function Header() {
               <Link key={l.to} to={l.to} onClick={closeMenu} className="px-3 py-2.5 text-sm font-semibold uppercase tracking-wide hover:bg-brand-soft sm:py-3 sm:text-base">{l.label}</Link>
             ))}
             <Link to="/account" onClick={closeMenu} className="px-3 py-2.5 text-sm font-semibold uppercase tracking-wide hover:bg-brand-soft sm:py-3 sm:text-base">Account</Link>
-            {user?.isAdmin && <Link to="/admin" onClick={closeMenu} className="px-3 py-2.5 text-sm font-semibold uppercase tracking-wide hover:bg-brand-soft sm:py-3 sm:text-base">Admin</Link>}
             <p className="mt-2 px-3 text-xs font-semibold text-muted sm:mt-3 sm:text-sm">Shop by category</p>
             {categories.map((c) => (
               <Link key={c.id} to={`/products?category=${encodeURIComponent(c.slug)}`} onClick={closeMenu} className="px-3 py-2 text-sm hover:bg-brand-soft sm:text-base">{c.name}</Link>

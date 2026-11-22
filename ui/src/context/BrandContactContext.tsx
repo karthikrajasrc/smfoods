@@ -1,41 +1,43 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { site } from "../data/site";
-import { apiRequest } from "../lib/api";
+import { getStoreContact, type StoreContact } from "../services/shopify/storeContactService";
 
-export interface BrandContact {
-  phone: string;
-  email: string;
-  address: string;
-}
-
-const defaultBrandContact: BrandContact = {
-  phone: site.phone,
-  email: site.email,
-  address: site.address,
+const emptyContact: StoreContact = {
+  phone: "",
+  email: "",
+  address: "",
+  facebook: "",
+  instagram: "",
 };
 
 const BrandContactContext = createContext<{
-  brandContact: BrandContact;
-  setBrandContact: (contact: BrandContact) => void;
+  brandContact: StoreContact;
+  loading: boolean;
+  error: string;
 } | null>(null);
 
 export function BrandContactProvider({ children }: { children: ReactNode }) {
-  const [brandContact, setBrandContact] = useState(defaultBrandContact);
+  const [brandContact, setBrandContact] = useState(emptyContact);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ brandContact: BrandContact }>("/settings")
-      .then(({ brandContact: savedContact }) => {
-        if (active) setBrandContact(savedContact);
+    getStoreContact()
+      .then((contact) => {
+        if (active) setBrandContact(contact);
       })
       .catch((cause: unknown) => {
         console.error("Could not load brand contact settings:", cause);
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load Shopify contact details.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, []);
 
   return (
-    <BrandContactContext.Provider value={{ brandContact, setBrandContact }}>
+    <BrandContactContext.Provider value={{ brandContact, loading, error }}>
       {children}
     </BrandContactContext.Provider>
   );

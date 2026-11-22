@@ -1,13 +1,6 @@
 export const site = {
   name: "SM Foods",
   logo: "/images/logo.png",
-  phone: "+91 8056 285 895",
-  email: "smfoods2k25@gmail.com",
-  address:
-    "1/145 Indira Nagar, 1st Street, Santhosapuram, Chennai, TN - 600073",
-  facebook: "https://www.facebook.com/profile.php?id=61583891454530",
-  instagram:
-    "https://www.instagram.com/smfoodsllc?igsh=Y2NqcjR1eHljNm13&utm_source=qr",
 };
 
 
@@ -20,14 +13,6 @@ export const navLinks = [
 ];
 
 export const quickLinks = navLinks;
-
-export const categories = [
-  { label: "Ghee", key: "ghee", to: "/products?category=ghee" },
-  { label: "Combos", key: "combos", to: "/products?category=combos" },
-  { label: "Rice", key: "rice", to: "/products?category=rice" },
-  { label: "Natural Jaggery", key: "jaggery", to: "/products?category=jaggery" },
-  { label: "Makhana", key: "snacks", to: "/products?category=snacks" },
-];
 
 export const policies = [
   { label: "Privacy policy", to: "/policies/privacy-policy" },

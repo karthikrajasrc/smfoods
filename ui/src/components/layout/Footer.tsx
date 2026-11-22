@@ -2,16 +2,10 @@ import { useEffect, useState } from "react";
 import { Facebook, Instagram, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { policies, quickLinks, site } from "../../data/site";
-import { apiRequest } from "../../lib/api";
 import { brandPhoneHref, brandWhatsAppHref, useBrandContact } from "../../context/BrandContactContext";
 import { WhatsAppIcon } from "../ui/Icons";
 import ScrollReveal from "../ui/ScrollReveal";
-
-interface FooterCategory {
-  id: string;
-  name: string;
-  slug: string;
-}
+import { getCatalogCategories, type CatalogCategory } from "../../services/catalogService";
 
 const Heading = ({ children }: { children: string }) => (
   <h3 className="mb-4 text-xl font-medium sm:mb-6 sm:text-2xl">{children}</h3>
@@ -20,13 +14,13 @@ const link = "block py-2 text-sm text-white hover:underline sm:text-base";
 const social = "grid h-11 w-11 place-items-center rounded-full border-2 border-white/90 text-white transition hover:bg-white/10";
 
 export default function Footer() {
-  const { brandContact } = useBrandContact();
-  const [categories, setCategories] = useState<FooterCategory[]>([]);
+  const { brandContact, loading: contactLoading, error: contactError } = useBrandContact();
+  const [categories, setCategories] = useState<CatalogCategory[]>([]);
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ categories: FooterCategory[] }>("/categories")
-      .then(({ categories: result }) => {
+    getCatalogCategories()
+      .then((result) => {
         if (active) setCategories(result.slice(0, 5));
       })
       .catch((cause: unknown) => {
@@ -62,14 +56,15 @@ export default function Footer() {
         </nav>
 
         <address className="not-italic lg:pl-6">
-          <Heading>Follow Us</Heading>
-          <a href={brandPhoneHref(brandContact.phone)} className={`${link} flex items-center gap-3`}><Phone size={18} className="shrink-0" />{brandContact.phone}</a>
-          <a href={`mailto:${brandContact.email}`} className={`${link} flex items-center gap-3 break-all`}><Mail size={18} className="shrink-0" />{brandContact.email}</a>
-          <p className="flex gap-3 py-2 text-sm sm:text-base"><MapPin size={18} className="mt-1 shrink-0" />{brandContact.address}</p>
+          <Heading>Contact &amp; Follow Us</Heading>
+          {brandContact.phone && <a href={brandPhoneHref(brandContact.phone)} className={`${link} flex items-center gap-3`}><Phone size={18} className="shrink-0" />{brandContact.phone}</a>}
+          {brandContact.email && <a href={`mailto:${brandContact.email}`} className={`${link} flex items-center gap-3 break-all`}><Mail size={18} className="shrink-0" />{brandContact.email}</a>}
+          {brandContact.address && <p className="flex gap-3 py-2 text-sm sm:text-base"><MapPin size={18} className="mt-1 shrink-0" />{brandContact.address}</p>}
+          {(contactLoading || contactError) && <p role="status" className="py-2 text-sm text-white/85">{contactLoading ? "Loading store contact details…" : "Store contact details are unavailable."}</p>}
           <div className="mt-4 flex gap-3">
-            <a href={site.facebook} aria-label="Facebook" target="_blank" className={social}><Facebook size={20} /></a>
-            <a href={site.instagram} aria-label="Instagram" target="_blank" className={social}><Instagram size={20} /></a>
-            <a href={brandWhatsAppHref(brandContact.phone)} aria-label="WhatsApp" target="_blank" rel="noreferrer" className={social}><WhatsAppIcon size={20} /></a>
+            {brandContact.facebook && <a href={brandContact.facebook} aria-label="Facebook" target="_blank" rel="noreferrer" className={social}><Facebook size={20} /></a>}
+            {brandContact.instagram && <a href={brandContact.instagram} aria-label="Instagram" target="_blank" rel="noreferrer" className={social}><Instagram size={20} /></a>}
+            {brandContact.phone && <a href={brandWhatsAppHref(brandContact.phone)} aria-label="WhatsApp" target="_blank" rel="noreferrer" className={social}><WhatsAppIcon size={20} /></a>}
           </div>
         </address>
       </div>

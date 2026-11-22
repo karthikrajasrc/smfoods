@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiRequest } from "../../lib/api";
+import { getHomepageBanners, type HomepageBanner } from "../../services/shopify/bannerService";
 import ScrollReveal from "../ui/ScrollReveal";
 
 type BannerDevice = "desktop" | "mobile";
@@ -12,11 +12,13 @@ function getBannerDevice(): BannerDevice {
 
 export default function Hero() {
   const [device, setDevice] = useState<BannerDevice>(getBannerDevice);
-  const [images, setImages] = useState<string[]>([]);
+  const [banners, setBanners] = useState<HomepageBanner[]>([]);
   const [loadedImages, setLoadedImages] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 767px)");
@@ -27,45 +29,86 @@ export default function Hero() {
 
   useEffect(() => {
     let active = true;
-    setImages([]);
+    setBanners([]);
     setLoadedImages(new Set());
+    setFailedImages(new Set());
     setActiveIndex(0);
     setLoading(true);
-    apiRequest<{ images: string[] }>(`/settings/banner?device=${device}`)
-      .then(({ images: result }) => {
-        if (!active) return;
-        setImages(result);
-        setLoading(false);
+    setLoadError("");
+    getHomepageBanners()
+      .then((result) => {
+        if (active) setBanners(result);
       })
       .catch((cause: unknown) => {
         console.error("Could not load home banner images:", cause);
+        if (active) setLoadError(cause instanceof Error ? cause.message : "Promotional banners are temporarily unavailable.");
+      })
+      .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [device]);
+  }, []);
 
   useEffect(() => {
-    if (paused || images.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (paused || banners.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % images.length);
+      setActiveIndex((index) => (index + 1) % banners.length);
     }, 3000);
     return () => window.clearInterval(interval);
-  }, [images.length, paused]);
+  }, [banners.length, paused]);
 
   useEffect(() => {
-    setActiveIndex((index) => Math.max(0, Math.min(index, images.length - 1)));
-  }, [images.length]);
+    setActiveIndex((index) => Math.max(0, Math.min(index, banners.length - 1)));
+  }, [banners.length]);
 
-  const bannerReady = images.length > 0 && loadedImages.has(images[activeIndex]);
+  const activeBanner = banners[activeIndex];
+  const activeImage = activeBanner
+    ? device === "mobile" ? activeBanner.mobileImage : activeBanner.desktopImage
+    : "";
+  const bannerReady = Boolean(activeImage && (loadedImages.has(activeImage) || failedImages.has(activeImage)));
+  const activeImageFailed = Boolean(activeImage && failedImages.has(activeImage));
+
+  function renderBanner(banner: HomepageBanner, index: number) {
+    const bannerImage = device === "mobile" ? banner.mobileImage : banner.desktopImage;
+    const image = (
+      <picture className="block h-full w-full">
+        {banner.mobileImage && <source media="(max-width: 767px)" srcSet={banner.mobileImage} />}
+        <img
+          src={banner.desktopImage}
+          alt={banner.title}
+          fetchPriority={index === activeIndex ? "high" : "auto"}
+          loading={index === activeIndex ? "eager" : "lazy"}
+          onLoad={(event) => {
+            const loadedUrl = event.currentTarget.currentSrc || event.currentTarget.src;
+            setLoadedImages((loaded) => new Set(loaded).add(loadedUrl));
+          }}
+          onError={(event) => {
+            const failedUrl = event.currentTarget.currentSrc || event.currentTarget.src;
+            setFailedImages((failed) => new Set(failed).add(failedUrl));
+            console.error(`Could not load home banner image: ${banner.title}`);
+          }}
+          className={`h-full w-full object-cover transition-opacity duration-200 ${loadedImages.has(bannerImage) && !failedImages.has(bannerImage) ? "opacity-100" : "opacity-0"}`}
+        />
+      </picture>
+    );
+
+    return (
+      <div key={banner.id} className="h-full w-full flex-none">
+        {banner.redirectUrl
+          ? <a href={banner.redirectUrl} aria-label={`View ${banner.title}`} className="block h-full w-full">{image}</a>
+          : image}
+      </div>
+    );
+  }
 
   return (
     <ScrollReveal delay={0}>
       <section
         className="mx-5 mb-0 mt-4 overflow-hidden rounded-2xl sm:mb-1"
         aria-label="SM Foods promotional banners"
-        aria-busy={loading || !bannerReady}
+        aria-busy={loading || (banners.length > 0 && !bannerReady)}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
@@ -75,33 +118,35 @@ export default function Hero() {
       >
         <div className="relative overflow-hidden rounded-2xl bg-brand-soft">
           <div className="relative aspect-[16/9] overflow-hidden md:aspect-[4/1]">
-            <div
-              className="absolute inset-0 flex transition-transform duration-700 ease-in-out motion-reduce:transition-none"
-              style={{ transform: `translateX(-${activeIndex * 100}%)` }}
-              aria-live="off"
-            >
-              {images.map((image, index) => (
-                <img
-                  key={`${image}-${index}`}
-                  src={image}
-                  alt={`SM Foods promotional banner ${index + 1}`}
-                  fetchPriority={index === 0 ? "high" : "auto"}
-                  onLoad={() => setLoadedImages((loaded) => new Set(loaded).add(image))}
-                  onError={() => console.error(`Could not load home banner image: ${image}`)}
-                  className={`h-full w-full flex-none object-cover transition-opacity duration-200 ${loadedImages.has(image) ? "opacity-100" : "opacity-0"}`}
-                />
-              ))}
-            </div>
-            {!bannerReady && (
+            {banners.length > 0 && (
+              <div
+                className="absolute inset-0 flex transition-transform duration-700 ease-in-out motion-reduce:transition-none"
+                style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+                aria-live="off"
+              >
+                {banners.map(renderBanner)}
+              </div>
+            )}
+            {loading || (banners.length > 0 && !bannerReady) ? (
               <div role="status" aria-label="Loading banner" className="absolute inset-0 animate-pulse bg-brand-soft" />
+            ) : banners.length === 0 ? (
+              <div role="status" className="absolute inset-0 flex items-center justify-center bg-brand-soft px-6 text-center text-sm text-muted">
+                {loadError || "No promotional banners are published in Shopify yet."}
+              </div>
+            ) : activeImageFailed ? (
+              <div role="status" className="absolute inset-0 flex items-center justify-center bg-brand-soft px-6 text-center text-sm text-muted">
+                Banner image unavailable.
+              </div>
+            ) : (
+              null
             )}
           </div>
 
-          {images.length > 1 && (
+          {banners.length > 1 && (
             <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2" aria-label="Choose a banner">
-              {images.map((image, index) => (
+              {banners.map((banner, index) => (
                 <button
-                  key={`${image}-indicator`}
+                  key={`${banner.id}-indicator`}
                   type="button"
                   aria-label={`Show banner ${index + 1}`}
                   aria-current={index === activeIndex ? "true" : undefined}

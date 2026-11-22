@@ -4,10 +4,9 @@ import ProductCard from "../components/ui/ProductCard";
 import { ProductGridSkeleton } from "../components/ui/Loading";
 import ScrollReveal from "../components/ui/ScrollReveal";
 import type { Product } from "../data/products";
-import { apiRequest } from "../lib/api";
+import { getCatalogCategories, getCatalogProducts, type CatalogCategory } from "../services/catalogService";
 
 type Sort = "featured" | "price-asc" | "price-desc";
-interface CatalogCategory { id: string; name: string; slug: string }
 
 export default function Products() {
   const [params, setParams] = useSearchParams();
@@ -23,13 +22,13 @@ export default function Products() {
     setLoading(true);
     setError("");
     Promise.all([
-      apiRequest<{ products: Product[] }>(active === "all" ? "/products" : `/products?category=${encodeURIComponent(active)}`),
-      apiRequest<{ categories: CatalogCategory[] }>("/categories"),
+      getCatalogProducts(active === "all" ? {} : { category: active }),
+      getCatalogCategories(),
     ])
       .then(([productResult, categoryResult]) => {
         if (!activeRequest) return;
-        setProducts(productResult.products);
-        setCategories(categoryResult.categories);
+        setProducts(productResult);
+        setCategories(categoryResult);
       })
       .catch((cause: unknown) => {
         if (activeRequest) setError(cause instanceof Error ? cause.message : "Could not load products.");
@@ -40,7 +39,10 @@ export default function Products() {
     return () => { activeRequest = false; };
   }, [active]);
 
-  const chips = [{ label: "All", key: "all" }, ...categories.map((category) => ({ label: category.name, key: category.slug }))];
+  const chips = [
+    { label: "All", key: "all", iconImage: undefined, iconAltText: undefined },
+    ...categories.map(({ name, slug, iconImage, iconAltText }) => ({ label: name, key: slug, iconImage, iconAltText })),
+  ];
   const list = useMemo(() => {
     if (sort === "price-asc") return [...products].sort((a, b) => a.price - b.price);
     if (sort === "price-desc") return [...products].sort((a, b) => b.price - a.price);
@@ -61,7 +63,10 @@ export default function Products() {
                 onClick={() => (c.key === "all" ? setParams({}) : setParams({ category: c.key }))}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${active === c.key ? "border-paddy bg-paddy text-white" : "border-line bg-white hover:border-paddy"}`}
               >
-                {c.label}
+                <span className="inline-flex items-center gap-2">
+                  {c.iconImage && <img src={c.iconImage} alt={c.iconAltText || c.label} loading="lazy" className="size-5 rounded-full object-cover" />}
+                  {c.label}
+                </span>
               </button>
             ))}
           </div>

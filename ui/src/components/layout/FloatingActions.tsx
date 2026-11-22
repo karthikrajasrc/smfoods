@@ -33,15 +33,17 @@ export default function FloatingActions() {
           <ArrowRight size={22} className="shrink-0" aria-hidden="true" />
         </Link>
       )}
-      <a
-        href={brandWhatsAppHref(brandContact.phone)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Chat with SM Foods on WhatsApp"
-        className={`fixed right-5 z-40 grid size-14 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_4px_18px_rgba(0,0,0,0.25)] transition hover:scale-105 hover:bg-[#1fbd5b] focus-visible:outline-offset-4 ${showCartBar ? "bottom-24 md:bottom-5" : "bottom-5"}`}
-      >
-        <WhatsAppIcon size={30} />
-      </a>
+      {brandContact.phone && (
+        <a
+          href={brandWhatsAppHref(brandContact.phone)}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Chat with SM Foods on WhatsApp"
+          className={`fixed right-5 z-40 grid size-14 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_4px_18px_rgba(0,0,0,0.25)] transition hover:scale-105 hover:bg-[#1fbd5b] focus-visible:outline-offset-4 ${showCartBar ? "bottom-24 md:bottom-5" : "bottom-5"}`}
+        >
+          <WhatsAppIcon size={30} />
+        </a>
+      )}
     </>
   );
 }

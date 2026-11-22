@@ -20,6 +20,7 @@ export default function ProductCard({ product }: Props) {
     variantId: selectedVariant.id,
     packageSize: selectedVariant.size,
     packageUnit: selectedVariant.unit,
+    packageLabel: selectedVariant.label,
     price: selectedVariant.price,
     compareAtPrice: selectedVariant.compareAtPrice,
     stock: selectedVariant.stock,
@@ -69,7 +70,7 @@ export default function ProductCard({ product }: Props) {
                   onClick={() => setSelectedVariantId(variant.id)}
                   className={`rounded border px-2 py-1 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:px-2.5 sm:text-xs ${isSelected ? "border-paddy bg-paddy text-white" : "border-line bg-white text-ink hover:border-paddy"}`}
                 >
-                  {variant.size} {variant.unit}
+                  {(variant.label ?? `${variant.size ?? ""} ${variant.unit ?? ""}`.trim()) || "Option"}
                 </button>
               );
             })}

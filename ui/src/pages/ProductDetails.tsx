@@ -7,9 +7,10 @@ import { ImageWithLoader, LoadingState, ProductGridSkeleton } from "../component
 import { useCart } from "../context/CartContext";
 import ScrollReveal from "../components/ui/ScrollReveal";
 import { cartLineId, formatPrice, type Product } from "../data/products";
-import { apiRequest } from "../lib/api";
+import { getCatalogProducts } from "../services/catalogService";
 
-function formatPackageSize(size: number, unit: string) {
+function formatPackageSize(size?: number, unit?: string) {
+  if (size === undefined || unit === undefined) return "Standard size";
   const formattedUnit = unit === "L" ? (size > 1 ? "LTRS" : "LTR") : unit.toUpperCase();
   return `${size} ${formattedUnit}`;
 }
@@ -31,12 +32,14 @@ export default function ProductDetails() {
     let active = true;
     setLoading(true);
     setError("");
-    apiRequest<{ products: Product[] }>(`/products?slug=${encodeURIComponent(slug)}`)
-      .then(({ products }) => {
+    getCatalogProducts({ slug })
+      .then((products) => {
         if (!active) return;
         const found = products[0] ?? null;
         setProduct(found);
-        const availableVariant = found?.variants?.find((variant) => variant.stock > 0);
+        const availableVariant = found?.variants
+          ?.filter((variant) => variant.stock > 0)
+          .sort((a, b) => a.price - b.price)[0];
         setSelectedVariantId(availableVariant?.id ?? found?.variants?.[0]?.id ?? "");
         setSelectedImage(0);
         setQuantity(1);
@@ -55,10 +58,8 @@ export default function ProductDetails() {
     let active = true;
     setRelatedLoading(true);
     setRelatedError("");
-    apiRequest<{ products: Product[] }>(
-      `/products?category=${encodeURIComponent(product.category)}&excludeSlug=${encodeURIComponent(product.slug)}&limit=4`,
-    )
-      .then(({ products }) => {
+    getCatalogProducts({ category: product.category, excludeSlug: product.slug, limit: 4 })
+      .then((products) => {
         if (active) setRelatedProducts(products.slice(0, 4));
       })
       .catch((cause: unknown) => {
@@ -86,6 +87,7 @@ export default function ProductDetails() {
     variantId: selectedVariant?.id,
     packageSize: selectedVariant?.size ?? product.packageSize,
     packageUnit: selectedVariant?.unit ?? product.packageUnit,
+    packageLabel: selectedVariant?.label,
     price,
     compareAtPrice,
     stock,
@@ -147,7 +149,7 @@ export default function ProductDetails() {
               <p className="text-xs font-semibold uppercase tracking-widest">Size</p>
               <div className="mt-3 flex flex-wrap gap-3">
                 {product.variants.map((variant) => <button key={variant.id} type="button" disabled={variant.stock < 1} aria-pressed={selectedVariantId === variant.id} onClick={() => { setSelectedVariantId(variant.id); setQuantity(1); }} className={`min-w-24 border px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${selectedVariantId === variant.id ? "border-ink bg-white" : "border-line hover:border-ink"}`}>
-                  {formatPackageSize(variant.size, variant.unit)}
+                  {variant.label ?? formatPackageSize(variant.size, variant.unit)}
                 </button>)}
               </div>
             </> : <p className="text-sm text-muted">{product.packageSize && product.packageUnit ? formatPackageSize(product.packageSize, product.packageUnit) : "Standard size"}</p>}
